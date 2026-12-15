@@ -196,14 +196,14 @@ The heatmap shows forecast risk in a corridor around the trip. For every checkpo
 ## Testing instructions
 
 ```bash
-cd backend && . .venv/bin/activate && python -m pytest -q     # 129 tests, providers mocked
+cd backend && . .venv/bin/activate && python -m pytest -q     # 134 tests, providers mocked
 cd frontend && npm test -- --run                               # 26 tests (vitest)
 cd frontend && npm run build && npm run lint
 ```
 
 Backend tests cover every risk boundary and load override, recommendation tie-breaks, checkpoint geometry and ETAs, provider adapters (batching, caching, retries, partial failure), the heatmap frames, and the API (three routes, fewer than three, geocoding failure, timeout, partial weather, rate limit, out-of-range forecast). Frontend tests cover form validation, request building, formatting, route ordering and badges, risk segment slicing, heatmap frames and the slider.
 
-There is no automated browser test; the map was verified manually against the live backend (Denver to Kansas City, Chicago to Denver).
+There is no automated browser test; the map was verified manually against the live backend (Denver to Kansas City, Dallas to Atlanta, Chicago to Detroit).
 
 ## Deployment
 
@@ -215,11 +215,11 @@ There is no automated browser test; the map was verified manually against the li
 
 - ETA accuracy depends on the constant-speed assumption and the provider's duration; there is no traffic.
 - Weather is forecast data, not observed road conditions, at hourly granularity.
-- Heatmap resolution is limited to sampled route points.
+- Heatmap resolution is limited to the sampled corridor points (each checkpoint and one 15 mi to either side).
 - Routes from a general routing provider may ignore truck restrictions (height, weight, hazmat).
 - Analyses of long trips take roughly 5–20 s; there is no progress streaming.
 - The public ORS and Open-Meteo free tiers are rate-limited; heavy use will hit `PROVIDER_RATE_LIMITED`.
-- Mobile layout is implemented with CSS but has not been tested on a device.
+- Mobile layout is implemented with CSS and was checked only in a narrow desktop browser window, not on a real device.
 - The production bundle is about 1.4 MB because of MapLibre and is not code-split.
 
 ## Future improvements
