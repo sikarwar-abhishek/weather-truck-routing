@@ -6,7 +6,7 @@ from datetime import timedelta
 from .checkpoints import generate_checkpoints, haversine_miles
 from .errors import InvalidInput
 from .geocoding import geocode
-from .heatmap import build_heatmap
+from .heatmap import build_heatmap, corridor_points
 from .recommendation import RouteCandidate, recommend, summarize
 from .risk import Risk, assess_checkpoint
 from .routing import MAX_ROUTES, get_routes
@@ -52,7 +52,8 @@ def analyze(data: dict) -> dict:
 
     routes = get_routes(origin, dest)
     all_cps = [generate_checkpoints(r.coords, interval, departure, r.duration_minutes) for r in routes]
-    forecasts, _ = fetch_forecasts([(c.lat, c.lon) for cps in all_cps for c in cps])
+    corridor = [p for r, cps in zip(routes, all_cps) for p in corridor_points(r.coords, cps)]
+    forecasts, _ = fetch_forecasts(corridor)  # includes every checkpoint, so one batched fetch serves both
 
     candidates, route_json = [], []
     for n, (route, cps) in enumerate(zip(routes, all_cps), start=1):
@@ -107,7 +108,7 @@ def analyze(data: dict) -> dict:
         "fastest_route_id": fastest.id,
         "routes": route_json,
         "heatmap": build_heatmap(
-            unique_points([(c.lat, c.lon) for cps in all_cps for c in cps]),
+            unique_points(corridor),
             lambda lat, lon: lookup(forecasts, lat, lon), departure, load),
         "warnings": warnings,
     }

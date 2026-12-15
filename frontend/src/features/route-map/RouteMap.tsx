@@ -6,7 +6,7 @@ import type { AnalysisResponse, Checkpoint } from '../../types/api'
 import { riskSegments } from '../../utils/geometry'
 import { frameFeatures } from '../../utils/heatmap'
 import { formatDateTime, formatMiles, formatRate } from '../../utils/format'
-import { RISK_COLOR, RISK_LABEL, RISK_SYMBOL } from '../../utils/risk'
+import { RISK_COLOR, RISK_LABEL, RISK_ORDER, RISK_SYMBOL } from '../../utils/risk'
 
 const STYLE = 'https://tiles.openfreemap.org/styles/liberty'
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
@@ -100,13 +100,14 @@ export function RouteMap({ analysis, selectedId, heatHour, showHeat }: Props) {
       m.addSource('heat', { type: 'geojson', data: EMPTY })
       m.addSource('risk', { type: 'geojson', data: EMPTY })
       m.addSource('checkpoints', { type: 'geojson', data: EMPTY })
-      m.addLayer({ id: 'heat', type: 'heatmap', source: 'heat', paint: {
-        'heatmap-weight': ['get', 'w'],
-        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 3, 25, 6, 55, 9, 110],
-        'heatmap-opacity': 0.7,
-        'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
-          0, 'rgba(46,158,91,0)', 0.15, 'rgba(46,158,91,0.55)', 0.35, '#e6c229', 0.55, '#f08a24', 0.75, '#d62f2f', 1, '#3a1a5c'],
-      } })
+      // Soft circles coloured by each point's own risk (a density heatmap would turn many Low points red).
+      m.addLayer({ id: 'heat', type: 'circle', source: 'heat', paint: {
+        'circle-color': ['match', ['get', 'level'],
+          ...RISK_ORDER.flatMap((r, i) => [i, RISK_COLOR[r]]), RISK_COLOR.UNAVAILABLE] as unknown as maplibregl.ExpressionSpecification,
+        'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 3, 5, 10, 640],
+        'circle-blur': 0.9,
+        'circle-opacity': 0.4,
+      }, layout: { 'circle-sort-key': ['get', 'level'] } })
       m.addLayer({ id: 'risk-casing', type: 'line', source: 'risk', filter: ['get', 'sel'],
         layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 9 } })
       m.addLayer({ id: 'risk', type: 'line', source: 'risk', layout: { 'line-cap': 'butt', 'line-join': 'round' },

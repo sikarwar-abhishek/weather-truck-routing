@@ -82,7 +82,7 @@ describe('heatmap frames', () => {
     levels: [[0, 4, null], [2, 2, 2], [null, null, null]],
   }
   it('maps risk levels to the plan heat weights and skips missing forecasts', () => {
-    expect(frameFeatures(hm, 0).features.map((f) => f.properties!.w)).toEqual([0.1, 1.0])
+    expect(frameFeatures(hm, 0).features.map((f) => f.properties!.level)).toEqual([0, 4])
     expect(frameFeatures(hm, 2).features).toEqual([])
   })
   it('clamps out-of-range hours', () => expect(frameFeatures(hm, 99).features).toHaveLength(0))

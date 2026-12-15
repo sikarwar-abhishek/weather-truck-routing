@@ -182,7 +182,7 @@ Routes are ranked lexicographically, lowest wins:
 
 ## Heatmap design
 
-A reduced-scope design the plan explicitly allows: the heatmap samples the routes' checkpoints (deduplicated per ~1 km), not a corridor grid. For each hour 0–48 after departure, each point gets its overall risk level (using the same risk engine and load weight) and the browser draws MapLibre's native heatmap layer with the plan's weights (Low 0.10 … No Travel 1.00). All 49 frames ship in the analysis response (about 125 points × 49 frames on a 1,000-mile trip); moving the slider only swaps the data in the existing map source, so the map is never recreated. Points with no forecast are omitted rather than drawn as safe. A text summary ("Worst: High at 3 of 40 sampled points") accompanies the colours. It shows forecast risk around sampled route points, **not** radar or a continuous weather field.
+The heatmap shows forecast risk in a corridor around the trip. For every checkpoint of every route, the backend samples the checkpoint plus one point 15 miles to each side, perpendicular to the road (about 3x the weather lookups, still batched and cached). For each hour 0–48 after departure, each point gets its overall risk level from the same risk engine and load weight. All 49 frames ship in the analysis response (about 270 points × 49 frames on a 1,000-mile trip with three routes); moving the slider only swaps the data in the existing map source, so the map is never recreated. The browser draws soft circles coloured by each point's own risk level. A density heatmap layer was tried and rejected because many Low points overlapped into orange and red. Points with no forecast are omitted rather than drawn as safe. A text summary ("Worst: High at 3 of 40 sampled points") accompanies the colours. It shows forecast-model risk at sampled points, **not** radar or a continuous weather field. API responses are gzip-compressed.
 
 ## Assumptions and trade-offs
 
@@ -225,7 +225,7 @@ There is no automated browser test; the map was verified manually against the li
 ## Future improvements
 
 - Per-segment durations from the provider for more accurate ETAs.
-- A corridor grid for the heatmap, fetched lazily per hour.
+- A denser corridor grid for the heatmap (more sample rows, fetched lazily per hour).
 - Shared cache (Redis) and a persistent store for saved analyses.
 - Send truck dimensions and weight to the routing provider.
 - Browser end-to-end tests and code-splitting of the map bundle.

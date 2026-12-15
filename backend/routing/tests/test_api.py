@@ -170,11 +170,18 @@ def test_heatmap_frames_for_slider(pipeline):
     assert hm["hours"] == 48 and len(hm["levels"]) == 49 and all(len(r) == n for r in hm["levels"])
     assert n == len({(round(p["lat"], 2), round(p["lon"], 2)) for p in hm["points"]})  # deduped
     # Mocked winds at 38,000 lb: lon 0.0 -> No Travel (4), 0.5 -> High (2), 1.0 -> Low (0).
-    by_lon = {p["lon"]: hm["levels"][0][i] for i, p in enumerate(hm["points"])}
-    assert by_lon == {0.0: 4, 0.5: 2, 1.0: 0}
+    on_road = {p["lon"]: hm["levels"][0][i] for i, p in enumerate(hm["points"]) if p["lon"] in (0.0, 0.5, 1.0)}
+    assert on_road == {0.0: 4, 0.5: 2, 1.0: 0}
+    # Corridor: each checkpoint also has two sample points beside the road.
+    assert n > 3 * len(post().json()["routes"][0]["checkpoints"])
 
 
 def test_heatmap_with_no_weather_is_all_null(pipeline):
     pipeline["partial_fail_lons"] = {0.0, 0.5, 1.0}
     hm = post().json()["heatmap"]
     assert all(v is None for row in hm["levels"] for v in row)
+
+
+def test_response_is_gzipped_when_accepted(pipeline):
+    r = client.post("/api/route-analyses/", payload(), format="json", HTTP_ACCEPT_ENCODING="gzip")
+    assert r.headers["Content-Encoding"] == "gzip"

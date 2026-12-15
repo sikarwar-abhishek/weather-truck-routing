@@ -1,15 +1,37 @@
 """Forecast-risk frames for the map heatmap (pure; no Django or providers).
 
-Reduced-scope design from docs/PLAN.md section 9: one risk level per sampled
-route point per forecast hour. Points are the routes' checkpoints, not a
-corridor grid, so the layer shows risk around sampled points, not radar.
+One risk level per sampled point per forecast hour. The sampled points form a
+corridor: each route checkpoint plus a point CORRIDOR_OFFSET_MILES to either
+side of the road, so the layer shows risk in a band around the trip. It is
+forecast-model risk at sampled points, not radar or a continuous field.
 """
 from datetime import datetime, timedelta, timezone
+from math import cos, hypot, radians
 from typing import Callable, Optional, Sequence
 
 from .risk import assess_checkpoint
 
 HOURS = 48
+CORRIDOR_OFFSET_MILES = 15.0
+_MILES_PER_DEGREE = 69.0
+
+
+def corridor_points(coords: Sequence[tuple[float, float]], checkpoints: Sequence) -> list[tuple[float, float]]:
+    """(lat, lon) points: each checkpoint plus one either side, perpendicular to the route there."""
+    out = []
+    for cp in checkpoints:
+        out.append((cp.lat, cp.lon))
+        (lon0, lat0), (lon1, lat1) = coords[cp.segment_index], coords[cp.segment_index + 1]
+        coslat = cos(radians(cp.lat)) or 1e-9
+        dx, dy = (lon1 - lon0) * coslat, lat1 - lat0
+        norm = hypot(dx, dy)
+        if norm == 0:
+            continue
+        deg = CORRIDOR_OFFSET_MILES / _MILES_PER_DEGREE
+        px, py = -dy / norm, dx / norm
+        for sign in (1, -1):
+            out.append((cp.lat + sign * py * deg, cp.lon + sign * px * deg / coslat))
+    return out
 
 
 def build_heatmap(

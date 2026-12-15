@@ -38,7 +38,9 @@ def pipeline(monkeypatch):
         out = {}
         for lat, lon in points:
             k = (round(lat, 2), round(lon, 2))
-            out[k] = None if k[1] in state["partial_fail_lons"] else hourly_series(wind=state["wind_by_lon"][k[1]])
+            # Corridor points sit beside the road: treat them as belonging to the nearest route.
+            route_lon = min(state["wind_by_lon"], key=lambda x: abs(x - lon))
+            out[k] = None if route_lon in state["partial_fail_lons"] else hourly_series(wind=state["wind_by_lon"][route_lon])
         return out, None
 
     monkeypatch.setattr(analysis, "geocode", fake_geocode)
