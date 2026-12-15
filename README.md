@@ -207,9 +207,7 @@ There is no automated browser test; the map was verified manually against the li
 
 ## Deployment
 
-- **Backend** (Render): `render.yaml` defines the service (`gunicorn`, 90 s timeout because an analysis can take 5–20 s). Set `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` (the frontend origin only) and `ROUTING_API_KEY` in the dashboard. `DJANGO_SECRET_KEY` is generated.
-- **Frontend** (Vercel / Netlify): root `frontend`, build `npm run build`, output `dist`, env `VITE_API_BASE_URL=<backend origin>`.
-- After deploying: check `/api/health/`, then run one analysis from a clean browser session.
+Full step-by-step guide: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** (Render for the API, Vercel or Netlify for the frontend, verification, troubleshooting).
 
 ## Known limitations
 

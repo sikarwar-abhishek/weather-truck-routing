@@ -8,6 +8,8 @@ services:
     startCommand: gunicorn config.wsgi --workers 2 --timeout 90
     healthCheckPath: /api/health/
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.4 # the version this project was tested on; Django 6 needs a recent Python
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: DJANGO_ALLOWED_HOSTS
