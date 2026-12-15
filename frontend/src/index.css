@@ -45,6 +45,12 @@ button:disabled { opacity: .6; cursor: progress; }
 .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
 .pin { width: 28px; height: 28px; border-radius: 50%; background: #1d2430; color: #fff; font-weight: 700; display: grid; place-items: center; border: 2px solid #fff; }
 .popup p { margin: 2px 0; } .popup { color: #1d2430; }
+.forecast { position: absolute; left: 10px; top: 10px; width: min(380px, calc(100% - 70px)); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.forecast input[type='range'] { width: 100%; padding: 0; border: 0; accent-color: var(--accent); }
+.toggle { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: .85rem; }
+.toggle input { padding: 0; }
+.forecast-label { margin: 0; display: flex; flex-direction: column; font-size: .85rem; }
+.forecast-label span { color: var(--muted); }
 @media (max-width: 800px) {
   .layout { display: flex; flex-direction: column; height: auto; }
   .side { overflow: visible; }

@@ -4,13 +4,14 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useRef } from 'react'
 import type { AnalysisResponse, Checkpoint } from '../../types/api'
 import { riskSegments } from '../../utils/geometry'
+import { frameFeatures } from '../../utils/heatmap'
 import { formatDateTime, formatMiles, formatRate } from '../../utils/format'
 import { RISK_COLOR, RISK_LABEL, RISK_SYMBOL } from '../../utils/risk'
 
 const STYLE = 'https://tiles.openfreemap.org/styles/liberty'
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
 
-interface Props { analysis: AnalysisResponse | null; selectedId: string | null }
+interface Props { analysis: AnalysisResponse | null; selectedId: string | null; heatHour: number; showHeat: boolean }
 
 const colorMatch = (prop: string) => [
   'match', ['get', prop],
@@ -39,12 +40,20 @@ function popupContent(c: Checkpoint, label: string): HTMLElement {
   return el
 }
 
-export function RouteMap({ analysis, selectedId }: Props) {
+export function RouteMap({ analysis, selectedId, heatHour, showHeat }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<maplibregl.Map | null>(null)
   const ready = useRef(false)
   const markers = useRef<maplibregl.Marker[]>([])
-  const latest = useRef({ analysis, selectedId })
+  const latest = useRef({ analysis, selectedId, heatHour, showHeat })
+
+  // Heat frames only swap data in the existing source: no map or layer is rebuilt.
+  const drawHeat = () => {
+    const m = map.current
+    const { analysis: a, heatHour: hour, showHeat: on } = latest.current
+    if (!m || !ready.current) return
+    ;(m.getSource('heat') as maplibregl.GeoJSONSource).setData(a && on ? frameFeatures(a.heatmap, hour) : EMPTY)
+  }
 
   const draw = () => {
     const m = map.current
@@ -84,9 +93,17 @@ export function RouteMap({ analysis, selectedId }: Props) {
     map.current = m
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
     m.on('load', () => {
+      m.addSource('heat', { type: 'geojson', data: EMPTY })
       m.addSource('others', { type: 'geojson', data: EMPTY })
       m.addSource('risk', { type: 'geojson', data: EMPTY })
       m.addSource('checkpoints', { type: 'geojson', data: EMPTY })
+      m.addLayer({ id: 'heat', type: 'heatmap', source: 'heat', paint: {
+        'heatmap-weight': ['get', 'w'],
+        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 3, 25, 6, 55, 9, 110],
+        'heatmap-opacity': 0.7,
+        'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
+          0, 'rgba(46,158,91,0)', 0.15, 'rgba(46,158,91,0.55)', 0.35, '#e6c229', 0.55, '#f08a24', 0.75, '#d62f2f', 1, '#3a1a5c'],
+      } })
       m.addLayer({ id: 'others', type: 'line', source: 'others', layout: { 'line-cap': 'round' },
         paint: { 'line-color': '#6b7280', 'line-width': 4, 'line-opacity': 0.55, 'line-dasharray': [2, 1.5] } })
       m.addLayer({ id: 'risk-casing', type: 'line', source: 'risk', layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -108,15 +125,19 @@ export function RouteMap({ analysis, selectedId }: Props) {
       m.on('mouseleave', 'checkpoints', () => { m.getCanvas().style.cursor = '' })
       ready.current = true
       draw()
+      drawHeat()
     })
     return () => { ready.current = false; m.remove(); map.current = null }
   }, [])
 
-  // Update sources in place; the map itself is never recreated.
+  // Always keep the latest props for map callbacks; runs before the drawing effects below.
   useEffect(() => {
-    latest.current = { analysis, selectedId }
-    draw()
-  }, [analysis, selectedId])
+    latest.current = { analysis, selectedId, heatHour, showHeat }
+  })
+
+  // Update sources in place; the map itself is never recreated.
+  useEffect(() => draw(), [analysis, selectedId])
+  useEffect(() => drawHeat(), [analysis, heatHour, showHeat])
 
   return <div ref={box} className="map" role="region" aria-label="Route map" />
 }

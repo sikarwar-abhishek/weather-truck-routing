@@ -54,6 +54,13 @@ export interface RouteResult {
   checkpoints: Checkpoint[]
 }
 
+export interface Heatmap {
+  start_time: string // departure floored to the hour, UTC
+  hours: number // frames cover 0..hours inclusive
+  points: { lat: number; lon: number }[]
+  levels: (number | null)[][] // levels[hour][point] = risk 0 (Low) .. 4 (No Travel); null = no forecast
+}
+
 export interface Warning { code: string; message: string }
 
 export interface AnalysisResponse {
@@ -69,6 +76,7 @@ export interface AnalysisResponse {
   recommendation_reason: string
   fastest_route_id: string
   routes: RouteResult[]
+  heatmap: Heatmap
   warnings: Warning[]
 }
 

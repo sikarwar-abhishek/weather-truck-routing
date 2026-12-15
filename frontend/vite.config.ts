@@ -6,5 +6,5 @@ export default defineConfig({
   // MapLibre 6 loads its worker by relative path; pre-bundling would move it out of reach.
   optimizeDeps: { exclude: ['maplibre-gl'] },
   server: { proxy: { '/api': 'http://localhost:8000' } },
-  test: { environment: 'jsdom', globals: true },
+  test: { environment: 'jsdom' },
 })

@@ -71,3 +71,33 @@ describe('riskSegments', () => {
     for (let i = 1; i < segs.length; i++) expect(segs[i].coords[0][1]).toBeCloseTo(segs[i - 1].coords.at(-1)![1])
   })
 })
+
+import type { Heatmap } from '../types/api'
+import { frameFeatures, frameLabel, frameSummary, hasHeatData } from './heatmap'
+
+describe('heatmap frames', () => {
+  const hm: Heatmap = {
+    start_time: '2026-12-15T08:00:00+00:00', hours: 2,
+    points: [{ lat: 40, lon: -100 }, { lat: 41, lon: -99 }, { lat: 42, lon: -98 }],
+    levels: [[0, 4, null], [2, 2, 2], [null, null, null]],
+  }
+  it('maps risk levels to the plan heat weights and skips missing forecasts', () => {
+    expect(frameFeatures(hm, 0).features.map((f) => f.properties!.w)).toEqual([0.1, 1.0])
+    expect(frameFeatures(hm, 2).features).toEqual([])
+  })
+  it('clamps out-of-range hours', () => expect(frameFeatures(hm, 99).features).toHaveLength(0))
+  it('describes a frame in words, not only colour', () => {
+    expect(frameSummary(hm, 0)).toBe('Worst: No Travel at 1 of 2 sampled points.')
+    expect(frameSummary(hm, 1)).toBe('Worst: High at 3 of 3 sampled points.')
+    expect(frameSummary(hm, 2)).toBe('No forecast available for this hour.')
+  })
+  it('labels hours relative to departure', () => {
+    expect(frameLabel(hm, 0)).toMatch(/^Departure/)
+    expect(frameLabel(hm, 3)).toMatch(/^\+3 h/)
+  })
+  it('knows when there is nothing to draw', () => {
+    expect(hasHeatData(hm)).toBe(true)
+    expect(hasHeatData({ ...hm, levels: [[null]] })).toBe(false)
+    expect(hasHeatData(undefined)).toBe(false)
+  })
+})

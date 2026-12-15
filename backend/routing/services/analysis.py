@@ -5,10 +5,11 @@ from datetime import timedelta
 from .checkpoints import generate_checkpoints, haversine_miles
 from .errors import InvalidInput
 from .geocoding import geocode
+from .heatmap import build_heatmap
 from .recommendation import RouteCandidate, recommend, summarize
 from .risk import Risk, assess_checkpoint
 from .routing import MAX_ROUTES, get_routes
-from .weather import fetch_forecasts, lookup, weather_at
+from .weather import fetch_forecasts, lookup, unique_points, weather_at
 
 MIN_SEPARATION_MILES = 1.0
 
@@ -103,5 +104,8 @@ def analyze(data: dict) -> dict:
         "recommendation_reason": rec.reason,
         "fastest_route_id": fastest.id,
         "routes": route_json,
+        "heatmap": build_heatmap(
+            unique_points([(c.lat, c.lon) for cps in all_cps for c in cps]),
+            lambda lat, lon: lookup(forecasts, lat, lon), departure, load),
         "warnings": warnings,
     }

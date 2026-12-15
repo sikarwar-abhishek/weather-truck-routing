@@ -112,3 +112,8 @@ def weather_at(series, eta: datetime):
 
 def lookup(forecasts: dict, lat: float, lon: float):
     return forecasts.get(_key(lat, lon))
+
+
+def unique_points(points: list) -> list:
+    """One point per ~1 km cell, so overlapping routes don't duplicate samples."""
+    return list({_key(lat, lon): (lat, lon) for lat, lon in reversed(points)}.values())[::-1]
