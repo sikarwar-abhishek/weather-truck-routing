@@ -42,6 +42,9 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
 }
 
+# OpenRouteService key (geocoding + directions). Open-Meteo needs none.
+ROUTING_API_KEY = os.environ.get("ROUTING_API_KEY", "")
+
 # How far ahead a departure may be (providers only forecast so far).
 FORECAST_WINDOW_DAYS = int(os.environ.get("FORECAST_WINDOW_DAYS", "7"))
 
