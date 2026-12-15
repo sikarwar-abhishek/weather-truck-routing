@@ -188,7 +188,7 @@ A reduced-scope design the plan explicitly allows: the heatmap samples the route
 
 - Departure is entered in local time and sent as an ISO-8601 UTC instant; everything inside the backend is UTC.
 - Weather values are hourly forecasts. Open-Meteo reports snowfall as snow depth per hour in inches, used directly as the snow rate.
-- Alternatives: ORS refuses native alternative routes on long trips, so the backend asks for the plain best route plus "avoid tollways" and "avoid highways" variants in parallel and keeps routes whose paths differ by more than ~10%. It never pads with duplicates. Long trips often return only 2 routes, with a `FEWER_ROUTES` warning. The "avoid highways" variant can be an unrealistic truck route.
+- Alternatives: ORS refuses native alternative routes on long trips, so the backend asks for the plain best route plus "avoid tollways" and "avoid highways" variants in parallel. If that still gives fewer than three, it routes through a waypoint pushed sideways (25% of the route length, up to 120 mi) from the middle of the best route, on both sides, and keeps detours up to 1.8x the best duration. Routes are kept only if their paths differ by more than ~10%; it never pads with duplicates. Live checks on six US trips (27 to 784 miles) all returned 3 routes; a `FEWER_ROUTES` warning covers any trip that cannot. Some alternatives are long detours and the "avoid highways" variant can be an unrealistic truck route; they only win if they are safer.
 - The HGV profile is used, but load weight is not sent to ORS as a routing restriction.
 - Cache is Django's in-process memory cache: fine for one server, not shared between processes.
 - The loading stages in the UI are paced by time (the backend is one request), not by real progress.
@@ -226,7 +226,6 @@ There is no automated browser test; the map was verified manually against the li
 
 - Per-segment durations from the provider for more accurate ETAs.
 - A corridor grid for the heatmap, fetched lazily per hour.
-- Third-route generation using via-waypoints.
 - Shared cache (Redis) and a persistent store for saved analyses.
 - Send truck dimensions and weight to the routing provider.
 - Browser end-to-end tests and code-splitting of the map bundle.

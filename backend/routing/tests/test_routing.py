@@ -13,6 +13,8 @@ def patch_calls(monkeypatch, **by_kind):
     seen = []
 
     def kind(extra):
+        if "via" in extra:
+            return "via"
         if "alternative_routes" in extra:
             return "native"
         return {"tollways": "tolls", "highways": "highways"}.get(
@@ -80,3 +82,27 @@ def test_plain_route_failure_is_the_reported_error(monkeypatch):
 def test_variant_rate_limit_only_reduces_alternatives(monkeypatch):
     patch_calls(monkeypatch, native=ProviderRejected("x"), plain=[make_route(0)], tolls=ProviderRateLimited("slow"))
     assert len(routing.get_routes(A, B)) == 1
+
+
+def test_via_detours_fill_the_third_route(monkeypatch):
+    seen = patch_calls(monkeypatch, native=ProviderRejected("x"), plain=[make_route(0)],
+                       tolls=[make_route(0)], highways=[make_route(0.5)], via=[make_route(1.0)])
+    routes = routing.get_routes(A, B)
+    assert len(routes) == 3 and seen.count("via") == 2
+
+
+def test_no_via_calls_when_three_routes_exist(monkeypatch):
+    seen = patch_calls(monkeypatch, native=[make_route(0), make_route(0.5), make_route(1.0)])
+    routing.get_routes(A, B)
+    assert "via" not in seen
+
+
+def test_overlong_via_detour_is_rejected(monkeypatch):
+    patch_calls(monkeypatch, native=ProviderRejected("x"), plain=[make_route(0, minutes=100)],
+                via=[make_route(1.0, minutes=400)])
+    assert len(routing.get_routes(A, B)) == 1
+
+
+def test_via_points_are_on_opposite_sides_of_the_route():
+    lons = sorted(lon for lon, _ in routing._via_points(make_route(0)))
+    assert lons[0] < 0 < lons[1]  # a north-going route is offset east and west
