@@ -62,16 +62,20 @@ export function RouteMap({ analysis, selectedId, heatHour, showHeat }: Props) {
     markers.current.forEach((x) => x.remove())
     markers.current = []
     const set = (id: string, data: FeatureCollection) => (m.getSource(id) as maplibregl.GeoJSONSource).setData(data)
-    if (!a) { set('others', EMPTY); set('risk', EMPTY); set('checkpoints', EMPTY); return }
+    if (!a) { set('risk', EMPTY); set('checkpoints', EMPTY); return }
 
     const selected = a.routes.find((r) => r.id === sel) ?? a.routes[0]
-    set('others', { type: 'FeatureCollection', features: a.routes.filter((r) => r !== selected).map((r) => ({
-      type: 'Feature', properties: {}, geometry: r.geometry })) })
-    set('risk', { type: 'FeatureCollection', features: riskSegments(selected.geometry.coordinates, selected.checkpoints).map((s) => ({
-      type: 'Feature', properties: { risk: s.risk ?? 'UNAVAILABLE' }, geometry: { type: 'LineString', coordinates: s.coords } })) })
-    set('checkpoints', { type: 'FeatureCollection', features: selected.checkpoints.map((c, i) => ({
-      type: 'Feature', properties: { risk: c.overall_risk ?? 'UNAVAILABLE', index: i, route: selected.label },
-      geometry: { type: 'Point', coordinates: [c.lon, c.lat] } })) })
+    // Every route is drawn in risk colours; the selected one is listed last so it sits on top.
+    const ordered = [...a.routes.filter((r) => r !== selected), selected]
+    const flag = (r: typeof selected) => r === selected
+    set('risk', { type: 'FeatureCollection', features: ordered.flatMap((r) =>
+      riskSegments(r.geometry.coordinates, r.checkpoints).map((s) => ({
+        type: 'Feature' as const, properties: { risk: s.risk ?? 'UNAVAILABLE', sel: flag(r) },
+        geometry: { type: 'LineString' as const, coordinates: s.coords } }))) })
+    set('checkpoints', { type: 'FeatureCollection', features: ordered.flatMap((r) =>
+      r.checkpoints.map((c, i) => ({
+        type: 'Feature' as const, properties: { risk: c.overall_risk ?? 'UNAVAILABLE', index: i, route: r.label, sel: flag(r) },
+        geometry: { type: 'Point' as const, coordinates: [c.lon, c.lat] } }))) })
 
     const pin = (text: string, p: { lon: number; lat: number }) => {
       const el = document.createElement('div')
@@ -94,7 +98,6 @@ export function RouteMap({ analysis, selectedId, heatHour, showHeat }: Props) {
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
     m.on('load', () => {
       m.addSource('heat', { type: 'geojson', data: EMPTY })
-      m.addSource('others', { type: 'geojson', data: EMPTY })
       m.addSource('risk', { type: 'geojson', data: EMPTY })
       m.addSource('checkpoints', { type: 'geojson', data: EMPTY })
       m.addLayer({ id: 'heat', type: 'heatmap', source: 'heat', paint: {
@@ -104,14 +107,15 @@ export function RouteMap({ analysis, selectedId, heatHour, showHeat }: Props) {
         'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
           0, 'rgba(46,158,91,0)', 0.15, 'rgba(46,158,91,0.55)', 0.35, '#e6c229', 0.55, '#f08a24', 0.75, '#d62f2f', 1, '#3a1a5c'],
       } })
-      m.addLayer({ id: 'others', type: 'line', source: 'others', layout: { 'line-cap': 'round' },
-        paint: { 'line-color': '#6b7280', 'line-width': 4, 'line-opacity': 0.55, 'line-dasharray': [2, 1.5] } })
-      m.addLayer({ id: 'risk-casing', type: 'line', source: 'risk', layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#fff', 'line-width': 9 } })
+      m.addLayer({ id: 'risk-casing', type: 'line', source: 'risk', filter: ['get', 'sel'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 9 } })
       m.addLayer({ id: 'risk', type: 'line', source: 'risk', layout: { 'line-cap': 'butt', 'line-join': 'round' },
-        paint: { 'line-color': colorMatch('risk'), 'line-width': 6 } })
+        paint: { 'line-color': colorMatch('risk'), 'line-width': ['case', ['get', 'sel'], 6, 3.5],
+          'line-opacity': ['case', ['get', 'sel'], 1, 0.55] } })
       m.addLayer({ id: 'checkpoints', type: 'circle', source: 'checkpoints',
-        paint: { 'circle-radius': 6, 'circle-color': colorMatch('risk'), 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } })
+        paint: { 'circle-radius': ['case', ['get', 'sel'], 6, 3.5], 'circle-color': colorMatch('risk'),
+          'circle-stroke-color': '#fff', 'circle-stroke-width': ['case', ['get', 'sel'], 2, 1],
+          'circle-opacity': ['case', ['get', 'sel'], 1, 0.7] } })
       m.on('click', 'checkpoints', (e: maplibregl.MapLayerMouseEvent) => {
         const f = e.features?.[0]
         const a = latest.current.analysis
