@@ -4,9 +4,8 @@ Routes are ranked lexicographically, never by a blended score:
 (no_travel_miles, severe_miles, high_miles, average_risk, duration).
 No Travel comes first because it is worse than Severe (docs/PLAN.md section 6).
 
-Deliberate deviation: average risk is compared in bands of AVERAGE_RISK_STEP,
-so a tiny average-risk gap (0.00 vs 0.03) cannot beat hours of driving time.
-Within a band, duration decides. See README "Recommendation algorithm".
+Average risk is compared strictly (as the assignment specifies); duration
+only breaks ties. See README "Recommendation algorithm".
 """
 from dataclasses import dataclass, field
 from typing import Optional, Sequence
@@ -16,9 +15,6 @@ from .risk import Risk
 # If more than this share of any route's miles has no weather data, a
 # recommendation would be a guess, so none is made.
 MAX_UNAVAILABLE_FRACTION = 0.20
-
-# Average risks closer than this count as equal (banded, so ranking stays transitive).
-AVERAGE_RISK_STEP = 0.05
 
 
 @dataclass(frozen=True)
@@ -84,7 +80,7 @@ def rank_key(route: RouteCandidate) -> tuple:
     # Rounded so float noise (25.0000001 vs 25) cannot break a true tie.
     avg = 0.0 if s.average_risk is None else s.average_risk
     return (round(s.no_travel_miles, 3), round(s.severe_miles, 3), round(s.high_miles, 3),
-            int(avg / AVERAGE_RISK_STEP + 1e-9), round(route.duration_minutes, 3))
+            round(avg, 6), round(route.duration_minutes, 3))
 
 
 _CRITERIA = ["No Travel miles", "Severe miles", "High miles", "average risk", "duration"]
@@ -131,9 +127,6 @@ def _why(best: RouteCandidate, other: RouteCandidate) -> str:
         return (f"Recommended because it has lower average risk than {other.label} "
                 f"({_avg(best):.2f} vs {_avg(other):.2f}) with the same High/Severe/No Travel miles.")
     minutes = ko[i] - kb[i]
-    if _avg(best) != _avg(other):
-        return (f"Recommended: same High/Severe/No Travel miles as {other.label} and average risk within "
-                f"{AVERAGE_RISK_STEP} ({_avg(best):.2f} vs {_avg(other):.2f}), so it wins on time ({minutes:.0f} minutes shorter).")
     return f"Recommended: same risk profile as {other.label} but {minutes:.0f} minutes shorter."
 
 

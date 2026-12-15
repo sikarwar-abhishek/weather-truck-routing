@@ -30,6 +30,11 @@ export default function App() {
       <aside className="side">
         <h1>Weather-aware truck routing</h1>
         <RouteForm busy={analysis.isPending} onSubmit={(req) => analysis.mutate(req)} />
+        {!data && !err && !analysis.isPending && (
+          <p className="panel muted">
+            Enter a trip to compare up to three truck routes by forecast wind, rain and snow at each checkpoint's arrival time.
+          </p>
+        )}
         {analysis.isPending && <LoadingStages />}
         {err && <p className="panel error" role="alert">{errorMessage(err.code, err.message)}</p>}
         {data && (
