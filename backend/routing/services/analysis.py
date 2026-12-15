@@ -1,5 +1,6 @@
 """Orchestrates one route analysis: geocode, route, checkpoint, weather, risk, rank."""
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from .checkpoints import generate_checkpoints, haversine_miles
@@ -44,7 +45,8 @@ def _checkpoint_json(cp, weather, assessment, load_lb):
 
 def analyze(data: dict) -> dict:
     departure, interval, load = data["departure_time"], data["checkpoint_interval_miles"], data["load_weight_lb"]
-    origin, dest = geocode(data["origin"]), geocode(data["destination"])
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        origin, dest = pool.map(geocode, [data["origin"], data["destination"]])
     if haversine_miles((origin.lon, origin.lat), (dest.lon, dest.lat)) < MIN_SEPARATION_MILES:
         raise InvalidInput("Origin and destination resolve to effectively the same place.")
 

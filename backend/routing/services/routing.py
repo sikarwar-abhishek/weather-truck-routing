@@ -4,11 +4,12 @@ ORS alternative routes may be unavailable for long trips (public-API distance
 limits), so when native alternatives return fewer than three distinct routes
 we ask again with different constraints and keep only distinct results.
 """
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 from django.conf import settings
 
-from .errors import ProviderRejected, RoutesUnavailable, UpstreamError
+from .errors import AnalysisError, ProviderRejected, RoutesUnavailable, UpstreamError
 from .geocoding import Place
 from .http import request_json
 
@@ -58,22 +59,31 @@ def _add_distinct(kept: list, candidates: list) -> None:
             kept.append(r)
 
 
+def _try(origin, dest, extra):
+    """(routes, error). A rejected request is just 'no routes'; other errors are returned."""
+    try:
+        return _call(origin, dest, extra), None
+    except ProviderRejected:
+        return [], None
+    except AnalysisError as exc:
+        return [], exc
+
+
 def get_routes(origin: Place, dest: Place) -> list:
     routes: list = []
-    try:
-        _add_distinct(routes, _call(origin, dest, {
-            "alternative_routes": {"target_count": MAX_ROUTES, "share_factor": 0.6, "weight_factor": 1.6}}))
-    except ProviderRejected:
-        pass  # alternatives are refused on long trips; fall through
-    if not routes:
-        _add_distinct(routes, _call(origin, dest, {}))  # the plain best route is always the first option
-    for avoid in FALLBACK_AVOID:
-        if len(routes) >= MAX_ROUTES:
-            break
-        try:
-            _add_distinct(routes, _call(origin, dest, {"options": {"avoid_features": avoid}}))
-        except ProviderRejected:
-            continue
+    native, err = _try(origin, dest, {"alternative_routes": {"target_count": MAX_ROUTES, "share_factor": 0.6, "weight_factor": 1.6}})
+    if err:
+        raise err
+    _add_distinct(routes, native)
+    if len(routes) < MAX_ROUTES:
+        # The plain best route plus the constrained variants, requested concurrently.
+        variants = [{}] + [{"options": {"avoid_features": a}} for a in FALLBACK_AVOID]
+        with ThreadPoolExecutor(max_workers=len(variants)) as pool:
+            results = list(pool.map(lambda extra: _try(origin, dest, extra), variants))
+        if not routes and results[0][1]:
+            raise results[0][1]  # the plain route is essential; its failure is the real error
+        for found, _ in results:  # variants' failures just mean fewer alternatives
+            _add_distinct(routes, found)
     if not routes:
         raise RoutesUnavailable("No drivable truck route was found between these locations.")
     return routes

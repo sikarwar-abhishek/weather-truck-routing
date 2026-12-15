@@ -99,3 +99,25 @@ def test_missing_weather_within_threshold_allowed():
 def test_single_route_and_empty():
     assert recommend([route("a", 100, [(L, 100)])]).recommended_id == "a"
     assert recommend([]).recommended_id is None
+
+
+def test_tiny_average_risk_gap_does_not_beat_driving_time():
+    # Live-test case: 0.00 vs 0.03 average risk must not justify a much slower route.
+    safe_slow = route("a", 700, [(L, 100)])
+    fast = route("b", 170, [(L, 97), (M, 3)])
+    r = recommend([safe_slow, fast])
+    assert r.recommended_id == "b"
+    assert "within 0.05" in r.reason and "530 minutes shorter" in r.reason
+
+
+def test_average_risk_gap_beyond_tolerance_still_wins():
+    a = route("a", 100, [(M, 30), (L, 70)])  # average 0.30
+    b = route("b", 500, [(M, 20), (L, 80)])  # average 0.20
+    assert recommend([a, b]).recommended_id == "b"
+
+
+def test_bands_are_a_total_order():
+    r1, r2, r3 = (route(i, d, [(M, 100 * f), (L, 100 * (1 - f))]) for i, d, f in
+                  [("a", 300, 0.00), ("b", 200, 0.04), ("c", 100, 0.06)])
+    # a and b share a band (duration decides: b); c is in the next band (so it loses to both).
+    assert recommend([r1, r2, r3]).ranking == ["b", "a", "c"]
