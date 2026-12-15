@@ -5,7 +5,7 @@ from django.conf import settings
 from .errors import GeocodingFailed, UpstreamError
 from .http import request_json
 
-URL = "https://api.openrouteservice.org/geocode/search"
+URL = "https://api.heigit.org/pelias/v1/search"  # api.openrouteservice.org is shut down (410)
 
 
 @dataclass(frozen=True)

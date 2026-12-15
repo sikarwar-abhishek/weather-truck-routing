@@ -36,9 +36,13 @@ def test_fallback_requests_fill_in_missing_routes(monkeypatch):
     assert seen[2]["options"]["avoid_features"] == ["highways"]
 
 
-def test_rejected_alternatives_fall_back(monkeypatch):
-    patch_calls(monkeypatch, [ProviderRejected("no alternatives"), [make_route(0)], [make_route(0.5)]])
-    assert len(routing.get_routes(A, B)) == 2
+def test_rejected_alternatives_still_include_the_plain_best_route(monkeypatch):
+    # Mirrors the live API on a ~600 mi trip: alternatives -> 400, toll-free ~= plain route.
+    seen = patch_calls(monkeypatch, [ProviderRejected("no alternatives"), [make_route(0)],
+                                     [make_route(0)], [make_route(0.5)]])
+    routes = routing.get_routes(A, B)
+    assert len(routes) == 2 and routes[0].coords[0][0] == 0
+    assert seen[1] == {}  # plain request right after the rejected alternatives
 
 
 def test_duplicates_are_dropped_not_padded(monkeypatch):

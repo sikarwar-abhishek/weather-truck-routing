@@ -12,7 +12,7 @@ from .errors import ProviderRejected, RoutesUnavailable, UpstreamError
 from .geocoding import Place
 from .http import request_json
 
-URL = "https://api.openrouteservice.org/v2/directions/driving-hgv/geojson"
+URL = "https://api.heigit.org/openrouteservice/v2/directions/driving-hgv/geojson"
 METERS_PER_MILE = 1609.344
 MAX_ROUTES = 3
 # Extra single-route requests tried (in order) when native alternatives fall short.
@@ -64,7 +64,9 @@ def get_routes(origin: Place, dest: Place) -> list:
         _add_distinct(routes, _call(origin, dest, {
             "alternative_routes": {"target_count": MAX_ROUTES, "share_factor": 0.6, "weight_factor": 1.6}}))
     except ProviderRejected:
-        pass  # e.g. alternatives unsupported for this distance; fall through
+        pass  # alternatives are refused on long trips; fall through
+    if not routes:
+        _add_distinct(routes, _call(origin, dest, {}))  # the plain best route is always the first option
     for avoid in FALLBACK_AVOID:
         if len(routes) >= MAX_ROUTES:
             break
@@ -72,9 +74,6 @@ def get_routes(origin: Place, dest: Place) -> list:
             _add_distinct(routes, _call(origin, dest, {"options": {"avoid_features": avoid}}))
         except ProviderRejected:
             continue
-    if not routes:
-        # Last attempt with a plain request so the real provider error surfaces.
-        _add_distinct(routes, _call(origin, dest, {}))
     if not routes:
         raise RoutesUnavailable("No drivable truck route was found between these locations.")
     return routes
