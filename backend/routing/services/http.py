@@ -14,6 +14,14 @@ TIMEOUT_SECONDS = 15
 MAX_ATTEMPTS = 2  # one retry, only for timeouts / connection errors / 5xx
 
 
+def _reason(resp):
+    """Open-Meteo says which limit was hit (minutely/hourly/daily) in a JSON body."""
+    try:
+        return str(resp.json().get("reason", ""))[:200]
+    except (ValueError, AttributeError):
+        return ""
+
+
 def request_json(method, url, *, provider, **kwargs):
     last = None
     for _ in range(MAX_ATTEMPTS):
@@ -24,7 +32,7 @@ def request_json(method, url, *, provider, **kwargs):
             last = UpstreamError(f"{provider} is not responding.")
             continue
         if resp.status_code == 429:
-            raise ProviderRateLimited(f"{provider} rate limit reached; try again shortly.")
+            raise ProviderRateLimited(f"{provider} rate limit reached; try again shortly. {_reason(resp)}".strip())
         if resp.status_code >= 500:
             log.warning("%s returned %s", provider, resp.status_code)
             last = UpstreamError(f"{provider} returned an error ({resp.status_code}).")

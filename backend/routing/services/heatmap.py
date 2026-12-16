@@ -1,8 +1,8 @@
 """Forecast-risk frames for the map heatmap (pure; no Django or providers).
 
 One risk level per sampled point per forecast hour. The sampled points form a
-corridor: each route checkpoint plus a point CORRIDOR_OFFSET_MILES to either
-side of the road, so the layer shows risk in a band around the trip. It is
+corridor: each route checkpoint plus, at every SIDE_EVERY-th checkpoint, a point
+CORRIDOR_OFFSET_MILES to either side of the road, so the layer shows risk in a band around the trip. It is
 forecast-model risk at sampled points, not radar or a continuous field.
 """
 from datetime import datetime, timedelta, timezone
@@ -13,14 +13,17 @@ from .risk import assess_checkpoint
 
 HOURS = 48
 CORRIDOR_OFFSET_MILES = 15.0
+SIDE_EVERY = 3  # side points only at every 3rd checkpoint: Open-Meteo bills per location
 _MILES_PER_DEGREE = 69.0
 
 
 def corridor_points(coords: Sequence[tuple[float, float]], checkpoints: Sequence) -> list[tuple[float, float]]:
-    """(lat, lon) points: each checkpoint plus one either side, perpendicular to the route there."""
+    """(lat, lon) points: each checkpoint, plus one either side (perpendicular to the route) at every SIDE_EVERY-th."""
     out = []
-    for cp in checkpoints:
+    for i, cp in enumerate(checkpoints):
         out.append((cp.lat, cp.lon))
+        if i % SIDE_EVERY:
+            continue
         (lon0, lat0), (lon1, lat1) = coords[cp.segment_index], coords[cp.segment_index + 1]
         coslat = cos(radians(cp.lat)) or 1e-9
         dx, dy = (lon1 - lon0) * coslat, lat1 - lat0

@@ -2,7 +2,7 @@ import pytest
 from datetime import datetime, timedelta, timezone
 
 from routing.services.checkpoints import generate_checkpoints, haversine_miles
-from routing.services.heatmap import CORRIDOR_OFFSET_MILES, build_heatmap, corridor_points
+from routing.services.heatmap import CORRIDOR_OFFSET_MILES, SIDE_EVERY, build_heatmap, corridor_points
 from routing.services.weather import HourWeather, unique_points
 
 DEP = datetime(2026, 12, 15, 8, 40, tzinfo=timezone.utc)
@@ -41,13 +41,21 @@ def test_unique_points_dedupes_by_rounded_cell():
     assert unique_points(pts) == [(39.7412, -104.9901), (39.1, -94.58)]
 
 
-def test_corridor_points_sit_either_side_of_each_checkpoint():
+def test_corridor_points_sit_either_side_of_every_nth_checkpoint():
     coords = [(-100.0, 35.0), (-100.0, 36.0), (-100.0, 37.0)]  # due north
-    cps = generate_checkpoints(coords, 50, DEP, 240)
+    cps = generate_checkpoints(coords, 10, DEP, 240)
     pts = corridor_points(coords, cps)
-    assert len(pts) == 3 * len(cps)
-    for (clat, clon), (lat1, lon1), (lat2, lon2) in zip(pts[0::3], pts[1::3], pts[2::3]):
+    sided = -(-len(cps) // SIDE_EVERY)
+    assert len(cps) > SIDE_EVERY and len(pts) == len(cps) + 2 * sided
+    i = 0
+    for n, cp in enumerate(cps):
+        assert pts[i] == (cp.lat, cp.lon)
+        i += 1
+        if n % SIDE_EVERY:
+            continue
+        (lat1, lon1), (lat2, lon2) = pts[i], pts[i + 1]
+        i += 2
         for lat, lon in ((lat1, lon1), (lat2, lon2)):
-            assert haversine_miles((clon, clat), (lon, lat)) == pytest.approx(CORRIDOR_OFFSET_MILES, rel=0.01)
-            assert lat == pytest.approx(clat, abs=1e-6)  # purely sideways for a north-going road
-        assert lon1 > clon > lon2 or lon2 > clon > lon1
+            assert haversine_miles((cp.lon, cp.lat), (lon, lat)) == pytest.approx(CORRIDOR_OFFSET_MILES, rel=0.01)
+            assert lat == pytest.approx(cp.lat, abs=1e-6)  # purely sideways for a north-going road
+        assert lon1 > cp.lon > lon2 or lon2 > cp.lon > lon1
