@@ -37,7 +37,7 @@ def pipeline(monkeypatch):
             raise state["weather_error"]
         out = {}
         for lat, lon in points:
-            k = (round(lat, 2), round(lon, 2))
+            k = (round(lat, 1), round(lon, 1))
             # Corridor points sit beside the road: treat them as belonging to the nearest route.
             route_lon = min(state["wind_by_lon"], key=lambda x: abs(x - lon))
             out[k] = None if route_lon in state["partial_fail_lons"] else hourly_series(wind=state["wind_by_lon"][route_lon])

@@ -27,10 +27,10 @@ def test_requests_mph_inch_and_dedupes_rounded_points(monkeypatch):
     calls = []
     monkeypatch.setattr(weather, "request_json", fake_request(calls))
     result, err = weather.fetch_forecasts([(39.7412, -104.9901), (39.7449, -104.9873), (39.1, -94.58)])
-    assert err is None and len(result) == 2  # first two round to the same ~1 km cell
+    assert err is None and len(result) == 2  # first two round to the same 0.1 deg cell
     p = calls[0]
     assert p["wind_speed_unit"] == "mph" and p["precipitation_unit"] == "inch" and p["timezone"] == "UTC"
-    assert p["latitude"] == "39.74,39.1"
+    assert p["latitude"] == "39.7,39.1"
 
 
 def test_second_call_served_from_cache(monkeypatch):
@@ -52,7 +52,7 @@ def test_batches_large_requests(monkeypatch):
 def test_partial_failure_marks_points_unavailable(monkeypatch):
     calls = []
     pts = [(30 + i * 0.1, -100.0) for i in range(weather.BATCH_SIZE + 5)]
-    first = f"{round(pts[0][0], 2)}"
+    first = f"{round(pts[0][0], 1)}"
     monkeypatch.setattr(weather, "request_json",
                         fake_request(calls, fail_when=lambda p: p["latitude"].startswith(first)))
     result, err = weather.fetch_forecasts(pts)

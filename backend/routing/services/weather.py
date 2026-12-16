@@ -32,11 +32,13 @@ class HourWeather:
 
 
 def _key(lat: float, lon: float) -> tuple:
-    return round(lat, 2), round(lon, 2)  # ~1 km; overlapping routes share entries
+    # 0.1 deg (~7 mi) is about the forecast model's resolution, and Open-Meteo bills every
+    # location as one call, so alternative routes on the same road share entries.
+    return round(lat, 1), round(lon, 1)
 
 
 def _cache_key(k: tuple) -> str:
-    return f"weather:{k[0]:.2f}:{k[1]:.2f}"
+    return f"weather:{k[0]:.1f}:{k[1]:.1f}"
 
 
 def _parse(location: dict) -> dict:
@@ -115,5 +117,5 @@ def lookup(forecasts: dict, lat: float, lon: float):
 
 
 def unique_points(points: list) -> list:
-    """One point per ~1 km cell, so overlapping routes don't duplicate samples."""
+    """One point per ~7 mile cell, so overlapping routes don't duplicate samples."""
     return list({_key(lat, lon): (lat, lon) for lat, lon in reversed(points)}.values())[::-1]
