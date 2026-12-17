@@ -1,12 +1,16 @@
 import type { FeatureCollection } from 'geojson'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useRef } from 'react'
 import type { AnalysisResponse, Checkpoint } from '../../types/api'
 import { riskSegments } from '../../utils/geometry'
 import { frameFeatures } from '../../utils/heatmap'
 import { formatDateTime, formatMiles, formatRate } from '../../utils/format'
 import { RISK_COLOR, RISK_LABEL, RISK_ORDER, RISK_SYMBOL } from '../../utils/risk'
+
+// Vite bundles the worker and its shared chunk; without this the production build can't find it.
+maplibregl.setWorkerUrl(workerUrl)
 
 const STYLE = 'https://tiles.openfreemap.org/styles/liberty'
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
